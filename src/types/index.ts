@@ -33,6 +33,7 @@ export interface UserSkill {
 }
 
 export interface UserProfile {
+  userId?: string;
   name: string;
   email: string;
   educationLevel: EducationLevel;

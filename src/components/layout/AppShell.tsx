@@ -6,6 +6,7 @@ import {
   Compass,
   FolderKanban,
   LayoutDashboard,
+  Link2,
   Map,
   Menu,
   Rocket,
@@ -29,8 +30,30 @@ const NAV_ITEMS: { id: NavSection; label: string; icon: React.ComponentType<{ cl
 ];
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { state, targetCareer, setActiveNav, setShowLanding } = useApp();
+  const {
+    state,
+    targetCareer,
+    setActiveNav,
+    setShowLanding,
+    getPersonalShareLink,
+    notify,
+  } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const handleCopyPersonalLink = async () => {
+    try {
+      const link = await getPersonalShareLink();
+      await navigator.clipboard.writeText(link);
+      notify(
+        'success',
+        'Personal workspace link copied!',
+        'Opening this link on any browser or device loads your personal data.'
+      );
+    } catch {
+      notify('info', 'View link in Settings', 'Open Profile & Settings to copy your personal link.');
+      setActiveNav('settings');
+    }
+  };
 
   const roadmapProgress = calculateRoadmapProgress(state.roadmap);
 
@@ -188,6 +211,14 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
 
           <div className="flex items-center gap-2.5">
+            <button
+              onClick={handleCopyPersonalLink}
+              title="Copy your personal link to open your data on any device"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-ember-500/35 bg-ember-500/10 px-3 py-1.5 text-xs font-medium text-ember-300 transition hover:bg-ember-500/20"
+            >
+              <Link2 className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">My Personal Link</span>
+            </button>
             <button
               onClick={() => setActiveNav('mentor')}
               className="hidden items-center gap-1.5 rounded-xl border border-white/10 bg-navy-850 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-ember-500/40 hover:text-white sm:inline-flex"

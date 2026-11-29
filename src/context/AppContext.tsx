@@ -16,10 +16,21 @@ import {
   ToastNotification,
   UserProfile,
 } from '../types';
+import {
+  decodeWorkspaceFromToken,
+  encodeWorkspaceToToken,
+  generateUserId,
+} from '../utils/workspaceCodec';
 
-const STORAGE_KEY = 'skillpilot_ai_state_v2';
+const REGISTRY_KEY = 'skillpilot_registry_v3';
+
+interface WorkspaceRegistry {
+  activeUserId: string | null;
+  workspaces: Record<string, AppState>;
+}
 
 const DEFAULT_PROFILE: UserProfile = {
+  userId: '',
   name: '',
   email: '',
   educationLevel: 'Undergraduate',
@@ -34,7 +45,7 @@ function createInitialState(): AppState {
   return {
     showLanding: true,
     activeNav: 'dashboard',
-    profile: DEFAULT_PROFILE,
+    profile: { ...DEFAULT_PROFILE },
     targetCareerId: 'ai-ml-engineer',
     careerAiSummary: '',
     careerAiRecommendations: {},
@@ -46,10 +57,59 @@ function createInitialState(): AppState {
   };
 }
 
+function readRegistry(): WorkspaceRegistry {
+  try {
+    const raw = localStorage.getItem(REGISTRY_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<WorkspaceRegistry>;
+      if (parsed && typeof parsed.workspaces === 'object' && parsed.workspaces !== null) {
+        return {
+          activeUserId: parsed.activeUserId || null,
+          workspaces: parsed.workspaces,
+        };
+      }
+    }
+  } catch {
+    // Ignore invalid storage
+  }
+  return { activeUserId: null, workspaces: {} };
+}
+
+function writeRegistry(registry: WorkspaceRegistry) {
+  try {
+    localStorage.setItem(REGISTRY_KEY, JSON.stringify(registry));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+function syncUrlUserParam(userId: string | null) {
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('workspace');
+    if (userId) {
+      url.searchParams.set('u', userId);
+    } else {
+      url.searchParams.delete('u');
+    }
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+  } catch {
+    // Ignore history errors
+  }
+}
+
+export interface SavedProfileSummary {
+  userId: string;
+  name: string;
+  targetCareerTitle: string;
+  educationLevel: string;
+}
+
 interface AppContextValue {
   state: AppState;
   aiHealth: AiHealthStatus;
   targetCareer: CareerPath;
+  savedProfiles: SavedProfileSummary[];
   toasts: ToastNotification[];
   notify: (type: ToastNotification['type'], title: string, message?: string) => void;
   dismissToast: (id: string) => void;
@@ -67,25 +127,32 @@ interface AppContextValue {
   updateProjectStatus: (projectId: string, status: ProjectRecommendation['status']) => void;
   appendMentorMessages: (messages: MentorMessage[]) => void;
   updateMentorMessage: (id: string, content: string, mode?: 'gemini' | 'demo') => void;
+  switchUserProfile: (userId: string) => void;
+  startNewUserProfile: () => void;
+  deleteUserProfile: (userId: string) => void;
+  getPersonalShareLink: () => Promise<string>;
   resetAllData: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [registry, setRegistry] = useState<WorkspaceRegistry>(() => readRegistry());
+
   const [state, setState] = useState<AppState>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Partial<AppState>;
-        return {
-          ...createInitialState(),
-          ...parsed,
-        };
-      }
-    } catch {
-      // Ignore corrupt localStorage and start fresh
+    const params = new URLSearchParams(window.location.search);
+    const urlUserId = params.get('u');
+    const reg = readRegistry();
+
+    if (urlUserId && reg.workspaces[urlUserId]) {
+      return { ...createInitialState(), ...reg.workspaces[urlUserId] };
     }
+
+    // If someone opens the plain URL (no ?u= or ?workspace=), load their active local workspace if any
+    if (!params.get('workspace') && !urlUserId && reg.activeUserId && reg.workspaces[reg.activeUserId]) {
+      return { ...createInitialState(), ...reg.workspaces[reg.activeUserId] };
+    }
+
     return createInitialState();
   });
 
@@ -96,18 +163,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [toasts, setToasts] = useState<ToastNotification[]>([]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [state]);
-
-  useEffect(() => {
-    fetchAiHealth().then(setAiHealth);
-  }, []);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -124,10 +179,77 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [dismissToast]
   );
 
+  // Import a shared personal link (?workspace=<token>) on initial load
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get('workspace');
+    if (!token) return;
+
+    decodeWorkspaceFromToken(token).then((decoded) => {
+      if (!decoded || !decoded.profile?.name) return;
+
+      const userId = decoded.profile.userId || generateUserId(decoded.profile.name);
+      const restored: AppState = {
+        ...createInitialState(),
+        ...decoded,
+        showLanding: false,
+        profile: {
+          ...DEFAULT_PROFILE,
+          ...decoded.profile,
+          userId,
+          onboardingCompleted: true,
+        },
+      };
+
+      setState(restored);
+      setRegistry((prev) => {
+        const next: WorkspaceRegistry = {
+          activeUserId: userId,
+          workspaces: { ...prev.workspaces, [userId]: restored },
+        };
+        writeRegistry(next);
+        return next;
+      });
+      syncUrlUserParam(userId);
+      notify('success', `Loaded ${restored.profile.name}'s workspace`, 'Your personalized data is ready.');
+    });
+  }, [notify]);
+
+  // Persist active state into the registry under the user's own userId
+  useEffect(() => {
+    const uid = state.profile.userId;
+    if (!uid || !state.profile.onboardingCompleted) return;
+
+    setRegistry((prev) => {
+      const next: WorkspaceRegistry = {
+        activeUserId: uid,
+        workspaces: { ...prev.workspaces, [uid]: state },
+      };
+      writeRegistry(next);
+      return next;
+    });
+  }, [state]);
+
+  useEffect(() => {
+    fetchAiHealth().then(setAiHealth);
+  }, []);
+
   const targetCareer = useMemo(
     () => CAREER_CATALOG.find((c) => c.id === state.targetCareerId) || CAREER_CATALOG[0],
     [state.targetCareerId]
   );
+
+  const savedProfiles = useMemo<SavedProfileSummary[]>(() => {
+    return Object.entries(registry.workspaces).map(([userId, ws]) => {
+      const career = CAREER_CATALOG.find((c) => c.id === ws.targetCareerId);
+      return {
+        userId,
+        name: ws.profile?.name || 'User',
+        targetCareerTitle: career?.title || 'AI / Machine Learning Engineer',
+        educationLevel: ws.profile?.educationLevel || 'Student',
+      };
+    });
+  }, [registry.workspaces]);
 
   const setActiveNav = useCallback((nav: NavSection) => {
     setState((prev) => ({ ...prev, activeNav: nav, showLanding: false }));
@@ -141,15 +263,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (profile: UserProfile, suggestedCareerId?: string) => {
       const chosenId = suggestedCareerId || CAREER_CATALOG[0].id;
       const chosenCareer = CAREER_CATALOG.find((c) => c.id === chosenId) || CAREER_CATALOG[0];
-      const completedProfile: UserProfile = { ...profile, onboardingCompleted: true };
+      const userId = profile.userId || generateUserId(profile.name);
+      const completedProfile: UserProfile = {
+        ...profile,
+        userId,
+        onboardingCompleted: true,
+      };
       const personalizedProjects = buildPersonalizedProjectsForCareer(chosenCareer, completedProfile);
 
-      setState((prev) => ({
-        ...prev,
+      const nextState: AppState = {
         showLanding: false,
         activeNav: 'dashboard',
         profile: completedProfile,
         targetCareerId: chosenCareer.id,
+        careerAiSummary: '',
+        careerAiRecommendations: {},
+        assessmentHistory: [],
         gapAiInsight: null,
         roadmap: null,
         projects: personalizedProjects,
@@ -161,7 +290,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             timestamp: new Date().toISOString(),
           },
         ],
-      }));
+      };
+
+      setState(nextState);
+      syncUrlUserParam(userId);
       notify('success', 'Profile personalized!', `Workspace tailored for ${chosenCareer.title}.`);
     },
     [notify]
@@ -340,18 +472,82 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     []
   );
 
-  const resetAllData = useCallback(() => {
+  const switchUserProfile = useCallback(
+    (userId: string) => {
+      const target = registry.workspaces[userId];
+      if (!target) return;
+      setState({ ...createInitialState(), ...target, showLanding: false });
+      setRegistry((prev) => {
+        const next = { ...prev, activeUserId: userId };
+        writeRegistry(next);
+        return next;
+      });
+      syncUrlUserParam(userId);
+      notify('success', `Switched to ${target.profile.name}`, 'Loaded personalized workspace.');
+    },
+    [notify, registry.workspaces]
+  );
+
+  const startNewUserProfile = useCallback(() => {
     const fresh = createInitialState();
     setState(fresh);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
-    notify('info', 'Workspace reset', 'Ready to start a fresh personalized onboarding.');
+    setRegistry((prev) => {
+      const next = { ...prev, activeUserId: null };
+      writeRegistry(next);
+      return next;
+    });
+    syncUrlUserParam(null);
+    notify('info', 'New user session', 'Create a separate personalized profile.');
   }, [notify]);
+
+  const deleteUserProfile = useCallback(
+    (userId: string) => {
+      setRegistry((prev) => {
+        const nextWorkspaces = { ...prev.workspaces };
+        delete nextWorkspaces[userId];
+        const remainingIds = Object.keys(nextWorkspaces);
+        const nextActive =
+          prev.activeUserId === userId ? remainingIds[0] || null : prev.activeUserId;
+        const nextReg = { activeUserId: nextActive, workspaces: nextWorkspaces };
+        writeRegistry(nextReg);
+
+        if (prev.activeUserId === userId) {
+          if (nextActive && nextWorkspaces[nextActive]) {
+            setState({ ...createInitialState(), ...nextWorkspaces[nextActive] });
+            syncUrlUserParam(nextActive);
+          } else {
+            setState(createInitialState());
+            syncUrlUserParam(null);
+          }
+        }
+        return nextReg;
+      });
+      notify('info', 'Profile removed');
+    },
+    [notify]
+  );
+
+  const getPersonalShareLink = useCallback(async () => {
+    const token = await encodeWorkspaceToToken(state);
+    return `${window.location.origin}/?workspace=${token}`;
+  }, [state]);
+
+  const resetAllData = useCallback(() => {
+    const uid = state.profile.userId;
+    if (uid) {
+      deleteUserProfile(uid);
+    } else {
+      setState(createInitialState());
+      syncUrlUserParam(null);
+    }
+  }, [deleteUserProfile, state.profile.userId]);
 
   const value = useMemo<AppContextValue>(
     () => ({
       state,
       aiHealth,
       targetCareer,
+      savedProfiles,
       toasts,
       notify,
       dismissToast,
@@ -369,12 +565,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       updateProjectStatus,
       appendMentorMessages,
       updateMentorMessage,
+      switchUserProfile,
+      startNewUserProfile,
+      deleteUserProfile,
+      getPersonalShareLink,
       resetAllData,
     }),
     [
       state,
       aiHealth,
       targetCareer,
+      savedProfiles,
       toasts,
       notify,
       dismissToast,
@@ -392,6 +593,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       updateProjectStatus,
       appendMentorMessages,
       updateMentorMessage,
+      switchUserProfile,
+      startNewUserProfile,
+      deleteUserProfile,
+      getPersonalShareLink,
       resetAllData,
     ]
   );
