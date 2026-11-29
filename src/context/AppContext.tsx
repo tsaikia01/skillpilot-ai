@@ -66,6 +66,7 @@ interface AppContextValue {
   addProjects: (projects: ProjectRecommendation[]) => void;
   updateProjectStatus: (projectId: string, status: ProjectRecommendation['status']) => void;
   appendMentorMessages: (messages: MentorMessage[]) => void;
+  updateMentorMessage: (id: string, content: string, mode?: 'gemini' | 'demo') => void;
   resetAllData: () => void;
 }
 
@@ -327,6 +328,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   }, []);
 
+  const updateMentorMessage = useCallback(
+    (id: string, content: string, mode?: 'gemini' | 'demo') => {
+      setState((prev) => ({
+        ...prev,
+        mentorMessages: prev.mentorMessages.map((m) =>
+          m.id === id ? { ...m, content, ...(mode ? { mode } : {}) } : m
+        ),
+      }));
+    },
+    []
+  );
+
   const resetAllData = useCallback(() => {
     const fresh = createInitialState();
     setState(fresh);
@@ -355,6 +368,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       addProjects,
       updateProjectStatus,
       appendMentorMessages,
+      updateMentorMessage,
       resetAllData,
     }),
     [
@@ -377,6 +391,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       addProjects,
       updateProjectStatus,
       appendMentorMessages,
+      updateMentorMessage,
       resetAllData,
     ]
   );

@@ -7,7 +7,10 @@ import {
   buildDemoSkillGapAnalysis,
 } from './demoAi.mjs';
 
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const PRIMARY_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const FALLBACK_MODELS = [PRIMARY_MODEL, 'gemini-2.0-flash'].filter(
+  (v, i, arr) => Boolean(v) && arr.indexOf(v) === i
+);
 
 function getGeminiClient() {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -25,12 +28,89 @@ function parseJsonSafely(rawText) {
   return JSON.parse(cleaned);
 }
 
+async function generateWithModelFallback(ai, buildParams) {
+  let lastError;
+  for (const model of FALLBACK_MODELS) {
+    try {
+      return await ai.models.generateContent(buildParams(model));
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError;
+}
+
+function buildMentorSystemInstruction(context) {
+  const profile = context?.profile || {};
+  const skillsList =
+    (profile.skills || []).map((s) => `${s.name} (${s.level}/100)`).join(', ') || 'None specified yet';
+  const gapsList =
+    (context?.topGaps || [])
+      .map((g) => `${g.skill} (current ${g.current}/100 vs target ${g.required}/100, gap ${g.gap})`)
+      .join('; ') || 'No critical gaps computed yet';
+
+  return `You are SkillPilot AI, an expert, encouraging personal AI career mentor for students and early-career builders.
+Give accurate, real-time, directly helpful answers tailored to the user's exact question and profile below.
+If they ask a technical question (e.g., about Python, PyTorch, React, SQL, ML, system design, cybersecurity, interviews), answer the technical question thoroughly with clear examples and tie it back to their learning path when helpful.
+If they ask for career, roadmap, resume, or project advice, ground your advice in their specific data below.
+Use concise markdown formatting (headings, bullet points, numbered steps, and inline code). Never invent fake progress they haven't achieved.
+
+Student Profile Context:
+- Name: ${profile.name || 'Student'}
+- Education Level: ${profile.educationLevel || 'Undergraduate'}
+- Weekly Learning Availability: ${profile.weeklyHours || 10} hrs/week
+- Interests: ${(profile.interests || []).join(', ') || 'General Tech'}
+- Career Goal: ${profile.careerGoals || 'Build practical skills and launch career'}
+- Current Skills: ${skillsList}
+- Target Career: ${context?.targetCareer?.title || 'Not selected'}
+- Latest Assessment Score: ${context?.lastAssessmentScore != null ? `${context.lastAssessmentScore}%` : 'Not taken yet'}
+- Roadmap Progress: ${context?.completedMilestones ?? 0}/${context?.totalMilestones ?? 12} weekly milestones completed
+- Active Roadmap Week: ${context?.activeMilestone ? `Week ${context.activeMilestone.week}: ${context.activeMilestone.title} (Focus: ${context.activeMilestone.focusSkill})` : 'No roadmap generated yet'}
+- Priority Skill Gaps: ${gapsList}`;
+}
+
+function buildMentorContents(history, newMessage) {
+  const turns = [];
+
+  for (const item of (history || []).slice(-12)) {
+    const text = (item?.content || '').trim();
+    if (!text) continue;
+    const role = item.role === 'user' ? 'user' : 'model';
+
+    // Gemini multi-turn history must start with a user turn
+    if (turns.length === 0 && role !== 'user') continue;
+
+    // Merge consecutive turns of the same role to satisfy strict alternation
+    const prev = turns[turns.length - 1];
+    if (prev && prev.role === role) {
+      prev.parts[0].text += `\n\n${text}`;
+    } else {
+      turns.push({ role, parts: [{ text }] });
+    }
+  }
+
+  const trimmedNew = (newMessage || '').trim();
+  if (trimmedNew) {
+    const prev = turns[turns.length - 1];
+    if (prev && prev.role === 'user') {
+      // Avoid duplicating if caller already appended newMessage into history
+      if (!prev.parts[0].text.endsWith(trimmedNew)) {
+        prev.parts[0].text += `\n\n${trimmedNew}`;
+      }
+    } else {
+      turns.push({ role: 'user', parts: [{ text: trimmedNew }] });
+    }
+  }
+
+  return turns.length > 0 ? turns : [{ role: 'user', parts: [{ text: trimmedNew || 'Hello' }] }];
+}
+
 export function getHealthPayload() {
   const hasKey = Boolean(process.env.GEMINI_API_KEY?.trim());
   return {
     status: 'ok',
     aiMode: hasKey ? 'gemini' : 'demo',
-    model: GEMINI_MODEL,
+    model: PRIMARY_MODEL,
     timestamp: new Date().toISOString(),
   };
 }
@@ -73,18 +153,18 @@ Return ONLY valid JSON with this exact schema:
   }
 }`;
 
-    const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
+    const response = await generateWithModelFallback(ai, (model) => ({
+      model,
       contents: prompt,
       config: {
         responseMimeType: 'application/json',
         temperature: 0.5,
       },
-    });
+    }));
 
     const parsed = parseJsonSafely(response.text);
     if (!parsed?.recommendations) {
-      throw new Error('Malformed JSON from Gemini');
+      throw new Error('Malformed JSON from AI');
     }
 
     return {
@@ -93,10 +173,10 @@ Return ONLY valid JSON with this exact schema:
       recommendations: parsed.recommendations,
     };
   } catch (err) {
-    console.warn('[SkillPilot AI] Gemini fallback on /recommend-careers:', err?.message);
+    console.warn('[SkillPilot AI] Fallback on /recommend-careers:', err?.message);
     return {
       ...buildDemoCareerRecommendations(profile),
-      fallbackReason: 'Gemini API error — switched to built-in AI fallback',
+      fallbackReason: 'Switched to built-in AI fallback',
     };
   }
 }
@@ -128,18 +208,18 @@ Return ONLY valid JSON matching this schema:
   ]
 }`;
 
-    const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
+    const response = await generateWithModelFallback(ai, (model) => ({
+      model,
       contents: prompt,
       config: {
         responseMimeType: 'application/json',
         temperature: 0.4,
       },
-    });
+    }));
 
     const parsed = parseJsonSafely(response.text);
     if (!parsed?.explanations) {
-      throw new Error('Malformed JSON from Gemini');
+      throw new Error('Malformed JSON from AI');
     }
 
     return {
@@ -147,10 +227,10 @@ Return ONLY valid JSON matching this schema:
       ...parsed,
     };
   } catch (err) {
-    console.warn('[SkillPilot AI] Gemini fallback on /skill-gap:', err?.message);
+    console.warn('[SkillPilot AI] Fallback on /skill-gap:', err?.message);
     return {
       ...buildDemoSkillGapAnalysis({ career, gaps, profile }),
-      fallbackReason: 'Gemini API error — switched to built-in AI fallback',
+      fallbackReason: 'Switched to built-in AI fallback',
     };
   }
 }
@@ -191,18 +271,18 @@ Return ONLY valid JSON with exactly 12 milestones (weeks 1 to 12, grouped into m
   ]
 }`;
 
-    const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
+    const response = await generateWithModelFallback(ai, (model) => ({
+      model,
       contents: prompt,
       config: {
         responseMimeType: 'application/json',
         temperature: 0.5,
       },
-    });
+    }));
 
     const parsed = parseJsonSafely(response.text);
     if (!Array.isArray(parsed?.milestones) || parsed.milestones.length < 4) {
-      throw new Error('Incomplete milestones from Gemini');
+      throw new Error('Incomplete milestones from AI');
     }
 
     return {
@@ -217,14 +297,14 @@ Return ONLY valid JSON with exactly 12 milestones (weeks 1 to 12, grouped into m
         ...m,
         week: m.week || i + 1,
         month: m.month || Math.ceil((i + 1) / 4),
-        status: m.status || 'pending',
+        status: 'pending',
       })),
     };
   } catch (err) {
-    console.warn('[SkillPilot AI] Gemini fallback on /roadmap:', err?.message);
+    console.warn('[SkillPilot AI] Fallback on /roadmap:', err?.message);
     return {
       ...buildDemoRoadmap({ career, gaps, profile }),
-      fallbackReason: 'Gemini API error — switched to built-in AI fallback',
+      fallbackReason: 'Switched to built-in AI fallback',
     };
   }
 }
@@ -259,18 +339,18 @@ Return ONLY valid JSON with 2 practical, resume-worthy projects:
   ]
 }`;
 
-    const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
+    const response = await generateWithModelFallback(ai, (model) => ({
+      model,
       contents: prompt,
       config: {
         responseMimeType: 'application/json',
         temperature: 0.6,
       },
-    });
+    }));
 
     const parsed = parseJsonSafely(response.text);
     if (!Array.isArray(parsed?.projects)) {
-      throw new Error('Malformed JSON from Gemini');
+      throw new Error('Malformed JSON from AI');
     }
 
     return {
@@ -282,10 +362,10 @@ Return ONLY valid JSON with 2 practical, resume-worthy projects:
       })),
     };
   } catch (err) {
-    console.warn('[SkillPilot AI] Gemini fallback on /projects:', err?.message);
+    console.warn('[SkillPilot AI] Fallback on /projects:', err?.message);
     return {
       ...buildDemoProjects({ career, level, gaps }),
-      fallbackReason: 'Gemini API error — switched to built-in AI fallback',
+      fallbackReason: 'Switched to built-in AI fallback',
     };
   }
 }
@@ -297,46 +377,81 @@ export async function handleMentor({ message, history, context } = {}) {
   }
 
   try {
-    const recentHistory = (history || [])
-      .slice(-6)
-      .map((m) => `${m.role === 'user' ? 'Student' : 'Mentor'}: ${m.content}`)
-      .join('\n');
+    const systemInstruction = buildMentorSystemInstruction(context);
+    const contents = buildMentorContents(history, message);
 
-    const prompt = `You are SkillPilot AI, an encouraging, practical personal AI career mentor for students and beginners.
-Student Context:
-- Name: ${context?.profile?.name || 'Student'}
-- Education: ${context?.profile?.educationLevel || 'Undergraduate'}
-- Weekly Availability: ${context?.profile?.weeklyHours || 10} hrs/week
-- Target Career: ${context?.targetCareer?.title || 'AI / Machine Learning Engineer'}
-- Roadmap Progress: ${context?.completedMilestones || 0}/${context?.totalMilestones || 12} weeks completed
-- Top Skill Gaps: ${(context?.topGaps || []).map((g) => `${g.skill} (${g.current}/${g.required})`).join(', ')}
-- Recent Assessment Score: ${context?.lastAssessmentScore != null ? `${context.lastAssessmentScore}%` : 'Not taken yet'}
-
-Recent conversation:
-${recentHistory}
-
-Student's new message:
-${message}
-
-Respond directly, concisely, and practically using clean markdown bullets where helpful. Give concrete next actions tailored to their profile.`;
-
-    const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: prompt,
+    const response = await generateWithModelFallback(ai, (model) => ({
+      model,
+      contents,
       config: {
-        temperature: 0.65,
+        systemInstruction,
+        temperature: 0.7,
       },
-    });
+    }));
 
     return {
       mode: 'gemini',
       reply: response.text || 'I could not generate a response right now. Please try again.',
     };
   } catch (err) {
-    console.warn('[SkillPilot AI] Gemini fallback on /mentor:', err?.message);
+    console.warn('[SkillPilot AI] Fallback on /mentor:', err?.message);
     return {
       ...buildDemoMentorReply({ message, context }),
-      fallbackReason: 'Gemini API error — switched to built-in AI fallback',
+      fallbackReason: 'Switched to built-in AI fallback',
     };
   }
+}
+
+export async function handleMentorStream({ message, history, context } = {}, onChunk) {
+  const ai = getGeminiClient();
+  if (!ai) {
+    const fallback = buildDemoMentorReply({ message, context });
+    const words = fallback.reply.split(/(\s+)/);
+    for (let i = 0; i < words.length; i += 3) {
+      const piece = words.slice(i, i + 3).join('');
+      if (piece) onChunk(piece);
+    }
+    return { mode: 'demo', reply: fallback.reply };
+  }
+
+  const systemInstruction = buildMentorSystemInstruction(context);
+  const contents = buildMentorContents(history, message);
+
+  for (const model of FALLBACK_MODELS) {
+    let emittedAny = false;
+    let fullText = '';
+    try {
+      const stream = await ai.models.generateContentStream({
+        model,
+        contents,
+        config: {
+          systemInstruction,
+          temperature: 0.7,
+        },
+      });
+
+      for await (const chunk of stream) {
+        const text = chunk?.text;
+        if (text) {
+          emittedAny = true;
+          fullText += text;
+          onChunk(text);
+        }
+      }
+
+      if (emittedAny) {
+        return { mode: 'gemini', reply: fullText };
+      }
+    } catch (err) {
+      console.warn(`[SkillPilot AI] Stream attempt failed for ${model}:`, err?.message);
+      if (emittedAny) {
+        return { mode: 'gemini', reply: fullText };
+      }
+    }
+  }
+
+  // Only reached if all live models failed before emitting any chunk
+  const fallback = buildDemoMentorReply({ message, context });
+  onChunk(fallback.reply);
+  return { mode: 'demo', reply: fallback.reply };
 }

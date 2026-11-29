@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Bot, Loader2, Send, Sparkles, User } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { sendMentorQuestion } from '../../services/aiService';
+import { streamMentorQuestion } from '../../services/aiService';
 import { calculateRoadmapProgress, calculateSkillGaps } from '../../utils/calculations';
 
 const SUGGESTED_PROMPTS = [
@@ -11,10 +11,67 @@ const SUGGESTED_PROMPTS = [
   'How do I prepare for beginner internships in this field?',
 ];
 
+function renderFormattedInline(text: string): React.ReactNode[] {
+  // Render **bold** and `code` tokens cleanly
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return (
+        <strong key={idx} className="font-semibold text-white">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`')) {
+      return (
+        <code
+          key={idx}
+          className="rounded bg-navy-950/90 px-1.5 py-0.5 font-mono text-xs text-ember-300"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+function renderMentorMarkdown(content: string) {
+  const lines = content.split('\n');
+  return lines.map((line, i) => {
+    const trimmed = line.trim();
+    if (!trimmed) return <div key={i} className="h-2" />;
+
+    if (trimmed.startsWith('### ')) {
+      return (
+        <h4 key={i} className="mt-2 text-sm font-bold text-white">
+          {renderFormattedInline(trimmed.slice(4))}
+        </h4>
+      );
+    }
+    if (trimmed.startsWith('## ')) {
+      return (
+        <h3 key={i} className="mt-2 text-base font-bold text-white">
+          {renderFormattedInline(trimmed.slice(3))}
+        </h3>
+      );
+    }
+    if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+      return (
+        <div key={i} className="flex items-start gap-2 pl-1">
+          <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-ember-400" />
+          <span>{renderFormattedInline(trimmed.slice(2))}</span>
+        </div>
+      );
+    }
+    return <p key={i}>{renderFormattedInline(line)}</p>;
+  });
+}
+
 export const MentorView: React.FC = () => {
-  const { state, targetCareer, appendMentorMessages, notify } = useApp();
+  const { state, targetCareer, appendMentorMessages, updateMentorMessage, notify } = useApp();
   const [input, setInput] = useState('');
-  const [sending, setSending] = useState(false);
+  const [streamingId, setStreamingId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   const gaps = useMemo(
@@ -23,51 +80,75 @@ export const MentorView: React.FC = () => {
   );
   const roadmapProgress = useMemo(() => calculateRoadmapProgress(state.roadmap), [state.roadmap]);
 
+  const activeMilestone = useMemo(() => {
+    if (!state.roadmap) return null;
+    const next = state.roadmap.milestones.find((m) => m.status !== 'completed');
+    return next
+      ? { week: next.week, title: next.title, focusSkill: next.focusSkill }
+      : null;
+  }, [state.roadmap]);
+
   const sendMessage = async (textToSend: string) => {
     const trimmed = textToSend.trim();
-    if (!trimmed || sending) return;
+    if (!trimmed || streamingId) return;
 
+    const now = Date.now();
     const userMsg = {
-      id: `user-${Date.now()}`,
+      id: `user-${now}`,
       role: 'user' as const,
       content: trimmed,
       timestamp: new Date().toISOString(),
     };
 
-    appendMentorMessages([userMsg]);
+    const aiMsgId = `ai-${now + 1}`;
+    const placeholderAiMsg = {
+      id: aiMsgId,
+      role: 'assistant' as const,
+      content: '',
+      timestamp: new Date().toISOString(),
+    };
+
+    const priorHistory = state.mentorMessages;
+    appendMentorMessages([userMsg, placeholderAiMsg]);
     setInput('');
-    setSending(true);
+    setStreamingId(aiMsgId);
 
     setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 40);
 
+    let accumulated = '';
     try {
-      const res = await sendMentorQuestion({
+      const result = await streamMentorQuestion({
         message: trimmed,
-        history: [...state.mentorMessages, userMsg],
+        history: priorHistory,
         context: {
           profile: state.profile,
           targetCareer,
-          topGaps: gaps.slice(0, 4),
+          topGaps: gaps.slice(0, 5),
           completedMilestones: roadmapProgress.completed,
           totalMilestones: roadmapProgress.total || 12,
           lastAssessmentScore: state.assessmentHistory[0]?.overallScore ?? null,
+          activeMilestone,
+        },
+        onChunk: (delta) => {
+          accumulated += delta;
+          updateMentorMessage(aiMsgId, accumulated);
+          bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
         },
       });
 
-      appendMentorMessages([
-        {
-          id: `ai-${Date.now()}`,
-          role: 'assistant',
-          content: res.reply,
-          timestamp: new Date().toISOString(),
-          mode: res.mode,
-        },
-      ]);
-      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 60);
+      if (result.fullReply && result.fullReply !== accumulated) {
+        updateMentorMessage(aiMsgId, result.fullReply, result.mode);
+      } else {
+        updateMentorMessage(aiMsgId, accumulated, result.mode);
+      }
     } catch (err) {
+      updateMentorMessage(
+        aiMsgId,
+        'Sorry, I ran into an issue answering that right now. Please try sending your question again.'
+      );
       notify('error', 'Mentor response failed', (err as Error).message);
     } finally {
-      setSending(false);
+      setStreamingId(null);
     }
   };
 
@@ -75,6 +156,8 @@ export const MentorView: React.FC = () => {
     e.preventDefault();
     sendMessage(input);
   };
+
+  const sending = Boolean(streamingId);
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
@@ -87,7 +170,7 @@ export const MentorView: React.FC = () => {
             </div>
             <div>
               <h2 className="text-base font-bold text-white">SkillPilot AI Mentor</h2>
-              <p className="text-xs text-slate-400">Context-aware career coaching</p>
+              <p className="text-xs text-slate-400">Real-time career & technical coaching</p>
             </div>
           </div>
 
@@ -147,6 +230,8 @@ export const MentorView: React.FC = () => {
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
           {state.mentorMessages.map((msg) => {
             const isUser = msg.role === 'user';
+            const isStreamingThis = streamingId === msg.id;
+
             return (
               <div
                 key={msg.id}
@@ -169,22 +254,25 @@ export const MentorView: React.FC = () => {
                       : 'border border-white/[0.07] bg-navy-900/85 text-slate-200'
                   }`}
                 >
-                  <div className="whitespace-pre-wrap">{msg.content}</div>
+                  {isUser ? (
+                    <div className="whitespace-pre-wrap">{msg.content}</div>
+                  ) : msg.content ? (
+                    <div className="space-y-1.5">
+                      {renderMentorMarkdown(msg.content)}
+                      {isStreamingThis && (
+                        <span className="inline-block h-3.5 w-1.5 animate-pulse bg-ember-400 align-middle" />
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 text-xs text-slate-400">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-ember-400" />
+                      Thinking...
+                    </div>
+                  )}
                 </div>
               </div>
             );
           })}
-
-          {sending && (
-            <div className="flex items-center gap-3">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-ember-500/20 text-ember-400">
-                <Loader2 className="h-4 w-4 animate-spin" />
-              </div>
-              <div className="rounded-2xl border border-white/[0.07] bg-navy-900/80 px-4 py-2.5 text-xs text-slate-400">
-                SkillPilot Mentor is analyzing your roadmap & gaps...
-              </div>
-            </div>
-          )}
           <div ref={bottomRef} />
         </div>
 
@@ -196,7 +284,7 @@ export const MentorView: React.FC = () => {
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask about your roadmap, skill gaps, study strategy, or interview prep..."
+            placeholder="Ask any career, coding, roadmap, or interview question..."
             className="input-field flex-1"
           />
           <button
@@ -204,8 +292,8 @@ export const MentorView: React.FC = () => {
             disabled={sending || !input.trim()}
             className="btn-primary shrink-0 px-4 py-2.5"
           >
-            <Send className="h-4 w-4" />
-            <span className="hidden sm:inline">Send</span>
+            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            <span className="hidden sm:inline">{sending ? 'Replying' : 'Send'}</span>
           </button>
         </form>
       </div>

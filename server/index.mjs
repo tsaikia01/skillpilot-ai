@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import {
   getHealthPayload,
   handleMentor,
+  handleMentorStream,
   handleProjects,
   handleRecommendCareers,
   handleRoadmap,
@@ -48,6 +49,24 @@ app.post('/api/ai/mentor', async (req, res) => {
   res.json(await handleMentor(req.body));
 });
 
+app.post('/api/ai/mentor-stream', async (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+
+  try {
+    const result = await handleMentorStream(req.body, (chunk) => {
+      res.write(`data: ${JSON.stringify({ chunk })}\n\n`);
+    });
+    res.write(`data: ${JSON.stringify({ done: true, mode: result.mode })}\n\n`);
+    res.end();
+  } catch (err) {
+    console.error('[SkillPilot AI Express Stream Error]', err);
+    res.write(`data: ${JSON.stringify({ error: 'Streaming failed' })}\n\n`);
+    res.end();
+  }
+});
+
 if (fs.existsSync(path.join(distDir, 'index.html'))) {
   app.use(express.static(distDir));
   app.get('*', (req, res, next) => {
@@ -58,6 +77,6 @@ if (fs.existsSync(path.join(distDir, 'index.html'))) {
 
 app.listen(PORT, () => {
   const health = getHealthPayload();
-  const label = health.aiMode === 'gemini' ? `Gemini Live (${health.model})` : 'Built-in AI Fallback';
+  const label = health.aiMode === 'gemini' ? `Live AI (${health.model})` : 'Built-in AI Fallback';
   console.log(`[SkillPilot AI API] Listening on http://localhost:${PORT} — ${label}`);
 });
