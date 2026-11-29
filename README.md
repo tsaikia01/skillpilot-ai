@@ -39,6 +39,10 @@ In accordance with hackathon transparency guidelines:
 
 ---
 
+**The website link: ** https://skillpilot-ai-nu.vercel.app/
+
+---
+
 ## License
 
 MIT License — see [`LICENSE`](LICENSE).
