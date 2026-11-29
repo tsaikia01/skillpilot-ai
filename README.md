@@ -1,24 +1,6 @@
 # SkillPilot AI — Personal AI Career Mentor & Learning Roadmap Platform
 
-> **Unstop Hackathon Submission** · An intelligent career development platform helping students and beginners discover suitable career paths, assess their skills, identify priority skill gaps, and follow a personalized 12-week AI learning roadmap.
-
----
-
-## Live Demo Video (Mandatory)
-
-> **Before submitting on Unstop:** Record a 60–90 second screen recording of the running app (`http://localhost:3001`) showing the workflow below, then drag-and-drop the `.mp4` / `.mov` file directly into this section in GitHub's README editor (GitHub automatically converts dropped video files into an embedded playable `<video>`).
-
-<!-- Replace the placeholder block below with your uploaded GitHub video URL -->
-**Demo Video:** _Upload your `.mp4` screen recording here via GitHub README editor before submitting._
-
-### Suggested 60-Second Recording Walkthrough
-1. **Landing & Guided Onboarding (`0:00–0:15`)**: Show the landing page and complete the 3-step onboarding (education level, availability, interests, existing skills, and career goals).
-2. **Dashboard & AI Career Exploration (`0:15–0:25`)**: Show the personalized dashboard, then open **Explore Careers** and click **"AI Recommend Careers"**.
-3. **Interactive Skill Assessment (`0:25–0:35`)**: Complete a **Skill Assessment** quiz and show the Beginner / Intermediate / Advanced Recharts breakdown.
-4. **AI Skill Gap Analysis (`0:35–0:45`)**: Show **Skill Gap Analysis** chart and click **"Explain Why Each Skill Matters (AI)"**.
-5. **12-Week Roadmap, Projects & AI Mentor (`0:45–1:05`)**: Generate the personalized 12-week roadmap in **My Roadmap**, mark a milestone completed (showing dashboard progress update), inspect linked **Projects**, and ask a question in **AI Career Mentor**.
-
----
+**Demo Video:** https://drive.google.com/file/d/1m-7RQFsYQBGwJnmqeWQrJs5C4iu9G7aX/view?usp=sharing
 
 ## Problem & Solution Overview
 
@@ -56,68 +38,6 @@ In accordance with hackathon transparency guidelines:
 - **Security**: API keys are stored strictly in server-side environment variables (`.env`, excluded via `.gitignore`) and are never exposed in frontend code.
 
 ---
-
-## Evaluation & Setup Instructions
-
-### Option 1: Deploy to Vercel (Recommended)
-This project is configured for **Vercel** out of the box (`vercel.json` + `/api` serverless functions):
-1. Push this repository to **GitHub** (ensure visibility is **Public**).
-2. Go to [vercel.com/new](https://vercel.com/new) and import your GitHub repository.
-3. Vercel automatically detects **Vite**, runs `npm run build`, serves `dist/`, and deploys `/api/health` and `/api/ai/*` as serverless functions.
-4. *(Optional)* In **Vercel Project Settings → Environment Variables**, add `GEMINI_API_KEY` (and optionally `GEMINI_MODEL=gemini-2.5-flash`) to enable live Google Gemini responses. Without it, the built-in fallback AI keeps all features working.
-
-### Option 2: Run Locally
-```bash
-# 1. Install dependencies
-npm install
-
-# 2. (Optional) Enable Live Gemini AI
-cp .env.example .env
-# Edit .env and set GEMINI_API_KEY=your_google_ai_studio_key
-
-# 3. Run in development mode (Frontend :5173 + API Proxy :3001)
-npm run dev
-
-# OR build and run production server (:3001)
-npm run build
-npm start
-```
-
----
-
-## Repository Structure
-
-```text
-SkillAI/
-├── api/
-│   ├── _utils.js                # Shared Vercel serverless request helpers
-│   ├── health.js                # GET /api/health
-│   └── ai/                      # Vercel serverless AI endpoints (/api/ai/*)
-├── server/
-│   ├── aiHandlers.mjs           # Shared Gemini + fallback AI handlers
-│   ├── index.mjs                # Local Express API server + static dist server
-│   └── demoAi.mjs               # Context-aware fallback AI engine
-├── src/
-│   ├── components/
-│   │   ├── assessment/          # Interactive Skill Assessment & Recharts breakdowns
-│   │   ├── careers/             # AI Career Exploration across 7 domains
-│   │   ├── dashboard/           # Command Center Dashboard & progress charts
-│   │   ├── layout/              # Responsive Sidebar & Topbar navigation shell
-│   │   ├── mentor/              # Context-aware AI Career Mentor chat
-│   │   ├── onboarding/          # Landing page & 3-step onboarding wizard
-│   │   ├── projects/            # Difficulty-tiered, roadmap-linked projects
-│   │   ├── roadmap/             # 12-Week / Monthly AI Learning Roadmap
-│   │   ├── settings/            # Profile editor & AI integration status
-│   │   └── ui/                  # ErrorBoundary, Toast notifications & AI mode badge
-│   ├── context/                 # Persistent AppContext (localStorage)
-│   ├── data/                    # Career catalog, quiz bank & personalized project builder
-│   ├── services/                # Frontend API client (zero secrets)
-│   ├── types/                   # TypeScript interfaces
-│   └── utils/                   # Match scoring, gap analysis & readiness math
-├── .env.example                 # Environment variable template
-├── vercel.json                  # Vercel build, security headers & SPA routing config
-└── package.json
-```
 
 ## License
 
