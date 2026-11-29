@@ -15,7 +15,6 @@ import {
 import { CAREER_CATALOG, COMMON_SKILLS, INTEREST_OPTIONS } from '../../data/catalog';
 import { useApp } from '../../context/AppContext';
 import { EducationLevel, UserSkill } from '../../types';
-import { AiModeBadge } from '../ui/AiModeBadge';
 
 const EDUCATION_LEVELS: EducationLevel[] = [
   'High School',
@@ -134,9 +133,6 @@ export const LandingAndOnboarding: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="hidden sm:block">
-              <AiModeBadge />
-            </div>
             {state.profile.onboardingCompleted && (
               <button onClick={() => setShowLanding(false)} className="btn-secondary text-xs sm:text-sm">
                 Return to Dashboard
@@ -155,7 +151,7 @@ export const LandingAndOnboarding: React.FC = () => {
             <div className="lg:col-span-7">
               <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-ember-500/30 bg-ember-500/10 px-3.5 py-1.5 text-xs font-semibold text-ember-300">
                 <Sparkles className="h-3.5 w-3.5" />
-                Powered by Google Gemini · Personal AI Career Mentor
+                Personal AI Career Mentor & Learning Intelligence
               </div>
 
               <h1 className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-6xl">
@@ -280,7 +276,7 @@ export const LandingAndOnboarding: React.FC = () => {
               {
                 icon: Bot,
                 title: 'Personal AI Career Mentor',
-                desc: 'Context-aware Gemini mentor ready to unblock study weeks, explain concepts, and prep interviews.',
+                desc: 'Context-aware AI mentor ready to unblock study weeks, explain concepts, and prep interviews.',
               },
             ].map((feat) => (
               <div key={feat.title} className="glass-card-hover p-5">

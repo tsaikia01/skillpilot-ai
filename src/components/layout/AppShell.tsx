@@ -16,7 +16,6 @@ import {
 import { useApp } from '../../context/AppContext';
 import { NavSection } from '../../types';
 import { calculateRoadmapProgress } from '../../utils/calculations';
-import { AiModeBadge } from '../ui/AiModeBadge';
 
 const NAV_ITEMS: { id: NavSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -189,7 +188,6 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
 
           <div className="flex items-center gap-2.5">
-            <AiModeBadge compact />
             <button
               onClick={() => setActiveNav('mentor')}
               className="hidden items-center gap-1.5 rounded-xl border border-white/10 bg-navy-850 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-ember-500/40 hover:text-white sm:inline-flex"

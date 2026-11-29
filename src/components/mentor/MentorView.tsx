@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Bot, Cpu, Loader2, Send, Sparkles, User } from 'lucide-react';
+import { Bot, Loader2, Send, Sparkles, User } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { sendMentorQuestion } from '../../services/aiService';
 import { calculateRoadmapProgress, calculateSkillGaps } from '../../utils/calculations';
@@ -170,19 +170,6 @@ export const MentorView: React.FC = () => {
                   }`}
                 >
                   <div className="whitespace-pre-wrap">{msg.content}</div>
-                  {!isUser && msg.mode && (
-                    <div className="mt-2 flex items-center gap-1 text-[10px] text-slate-500">
-                      {msg.mode === 'gemini' ? (
-                        <>
-                          <Sparkles className="h-3 w-3 text-emerald-400" /> Gemini Live
-                        </>
-                      ) : (
-                        <>
-                          <Cpu className="h-3 w-3 text-ember-400" /> Demo AI Mode
-                        </>
-                      )}
-                    </div>
-                  )}
                 </div>
               </div>
             );

@@ -76,8 +76,8 @@ export const CareersView: React.FC = () => {
       setCareerAiResults(res.summary, res.recommendations);
       notify(
         'success',
-        `AI Career Match Updated (${res.mode === 'gemini' ? 'Gemini Live' : 'Demo AI'})`,
-        res.fallbackReason || 'Ranked careers based on your interests, skills, and goals.'
+        'AI Career Match Updated',
+        'Ranked careers based on your interests, skills, and goals.'
       );
     } catch (err) {
       notify('error', 'Failed to run AI career matching', (err as Error).message);

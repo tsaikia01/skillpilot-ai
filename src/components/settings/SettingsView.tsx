@@ -1,11 +1,8 @@
 import React, { useState } from 'react';
 import {
   Check,
-  Cpu,
-  KeyRound,
   RotateCcw,
   Save,
-  Sparkles,
   UserCheck,
 } from 'lucide-react';
 import { COMMON_SKILLS, INTEREST_OPTIONS } from '../../data/catalog';
@@ -23,7 +20,6 @@ const EDUCATION_LEVELS: EducationLevel[] = [
 export const SettingsView: React.FC = () => {
   const {
     state,
-    aiHealth,
     updateProfile,
     setShowLanding,
     resetAllData,
@@ -199,51 +195,8 @@ export const SettingsView: React.FC = () => {
         </button>
       </form>
 
-      {/* AI Setup & Demo Controls */}
+      {/* Workspace Controls */}
       <div className="space-y-6 lg:col-span-5">
-        <div className="glass-card p-6">
-          <div className="flex items-center gap-2.5">
-            <KeyRound className="h-5 w-5 text-ember-400" />
-            <h3 className="text-base font-bold text-white">Gemini API & Security Status</h3>
-          </div>
-
-          <div
-            className={`mt-4 rounded-xl border p-4 text-xs ${
-              aiHealth.aiMode === 'gemini'
-                ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200'
-                : 'border-ember-500/35 bg-ember-500/10 text-ember-200'
-            }`}
-          >
-            <div className="flex items-center gap-2 font-bold">
-              {aiHealth.aiMode === 'gemini' ? (
-                <>
-                  <Sparkles className="h-4 w-4" /> Connected: Google Gemini ({aiHealth.model})
-                </>
-              ) : (
-                <>
-                  <Cpu className="h-4 w-4" /> Active: Demo AI Mode (Safe Offline Fallback)
-                </>
-              )}
-            </div>
-            <p className="mt-1.5 leading-relaxed text-slate-300">
-              API keys are strictly stored in server-side environment variables (<code>.env</code>)
-              and never exposed in frontend code.
-            </p>
-          </div>
-
-          <div className="mt-4 space-y-2 text-xs text-slate-300">
-            <p className="font-semibold text-white">Enable Live Gemini AI in 2 steps:</p>
-            <ol className="list-inside list-decimal space-y-1 text-slate-400">
-              <li>
-                Copy <code>.env.example</code> to <code>.env</code> in the project root.
-              </li>
-              <li>
-                Set <code>GEMINI_API_KEY=your_key_here</code> and restart <code>npm run dev</code>.
-              </li>
-            </ol>
-          </div>
-        </div>
-
         <div className="glass-card space-y-3 p-6">
           <h3 className="text-base font-bold text-white">Workspace Controls</h3>
           <p className="text-xs text-slate-400">

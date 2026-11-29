@@ -65,11 +65,7 @@ export const SkillGapView: React.FC = () => {
         explanations: res.explanations,
         mode: res.mode,
       });
-      notify(
-        'success',
-        `AI Skill Gap Analysis Ready (${res.mode === 'gemini' ? 'Gemini Live' : 'Demo AI'})`,
-        res.fallbackReason
-      );
+      notify('success', 'AI Skill Gap Analysis Ready');
     } catch (err) {
       notify('error', 'Failed to generate AI gap insight', (err as Error).message);
     } finally {
@@ -231,7 +227,7 @@ export const SkillGapView: React.FC = () => {
             <div>
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-ember-400">
                 <Sparkles className="h-3.5 w-3.5" />
-                AI Career Mentor Gap Strategy ({state.gapAiInsight.mode === 'gemini' ? 'Gemini Live' : 'Demo AI'})
+                AI Career Mentor Gap Strategy
               </div>
               <h3 className="mt-1 text-lg font-bold text-white">{state.gapAiInsight.headline}</h3>
             </div>

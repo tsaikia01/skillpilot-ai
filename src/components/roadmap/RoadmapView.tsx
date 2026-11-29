@@ -51,9 +51,6 @@ export const RoadmapView: React.FC = () => {
       });
       setRoadmap(result);
       setExpandedWeek(1);
-      if (result.fallbackReason) {
-        notify('info', 'Demo AI Mode active', result.fallbackReason);
-      }
     } catch (err) {
       notify('error', 'Could not generate roadmap', (err as Error).message);
     } finally {

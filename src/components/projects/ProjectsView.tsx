@@ -63,9 +63,6 @@ export const ProjectsView: React.FC = () => {
         careerId: targetCareer.id,
       }));
       addProjects(mapped);
-      if (res.fallbackReason) {
-        notify('info', 'Demo AI Mode active', res.fallbackReason);
-      }
     } catch (err) {
       notify('error', 'Failed to generate projects', (err as Error).message);
     } finally {
