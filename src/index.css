@@ -1,0 +1,61 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    background-color: #060a13;
+    color: #f1f5f9;
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #0b1120;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #1f2b48;
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #334572;
+  }
+}
+
+@layer components {
+  .glass-card {
+    @apply rounded-2xl border border-white/[0.07] bg-navy-850/90 shadow-card backdrop-blur-md;
+  }
+
+  .glass-card-hover {
+    @apply glass-card transition-all duration-200 hover:border-ember-500/35 hover:bg-navy-800/90;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-ember-500 to-ember-600 px-4 py-2.5 text-sm font-semibold text-white shadow-glow transition-all duration-200 hover:from-ember-400 hover:to-ember-500 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-navy-800 px-4 py-2.5 text-sm font-medium text-slate-200 transition-all duration-200 hover:border-white/20 hover:bg-navy-700 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .input-field {
+    @apply w-full rounded-xl border border-white/10 bg-navy-900/90 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 transition-colors focus:border-ember-500/70 focus:outline-none focus:ring-2 focus:ring-ember-500/20;
+  }
+}
+
+.bg-hero-grid {
+  background-image:
+    radial-gradient(circle at 20% 15%, rgba(249, 115, 22, 0.14), transparent 36%),
+    radial-gradient(circle at 82% 20%, rgba(56, 189, 248, 0.1), transparent 34%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+}

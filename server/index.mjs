@@ -1,0 +1,63 @@
+import 'dotenv/config';
+import express from 'express';
+import cors from 'cors';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import {
+  getHealthPayload,
+  handleMentor,
+  handleProjects,
+  handleRecommendCareers,
+  handleRoadmap,
+  handleSkillGap,
+} from './aiHandlers.mjs';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const rootDir = path.resolve(__dirname, '..');
+const distDir = path.join(rootDir, 'dist');
+
+const app = express();
+const PORT = Number(process.env.PORT) || 3001;
+
+app.use(cors());
+app.use(express.json({ limit: '1mb' }));
+
+app.get('/api/health', (_req, res) => {
+  res.json(getHealthPayload());
+});
+
+app.post('/api/ai/recommend-careers', async (req, res) => {
+  res.json(await handleRecommendCareers(req.body));
+});
+
+app.post('/api/ai/skill-gap', async (req, res) => {
+  res.json(await handleSkillGap(req.body));
+});
+
+app.post('/api/ai/roadmap', async (req, res) => {
+  res.json(await handleRoadmap(req.body));
+});
+
+app.post('/api/ai/projects', async (req, res) => {
+  res.json(await handleProjects(req.body));
+});
+
+app.post('/api/ai/mentor', async (req, res) => {
+  res.json(await handleMentor(req.body));
+});
+
+if (fs.existsSync(path.join(distDir, 'index.html'))) {
+  app.use(express.static(distDir));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api')) return next();
+    res.sendFile(path.join(distDir, 'index.html'));
+  });
+}
+
+app.listen(PORT, () => {
+  const health = getHealthPayload();
+  const label = health.aiMode === 'gemini' ? `Gemini Live (${health.model})` : 'Built-in AI Fallback';
+  console.log(`[SkillPilot AI API] Listening on http://localhost:${PORT} — ${label}`);
+});
