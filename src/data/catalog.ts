@@ -49,28 +49,90 @@ export const INTEREST_OPTIONS: {
 ];
 
 export const COMMON_SKILLS = [
+  // Programming & CS Core
   'Python',
   'JavaScript / TypeScript',
-  'TypeScript & React',
+  'Java',
+  'C++',
+  'C#',
+  'Go',
+  'Rust',
+  'HTML & CSS',
   'Data Structures & Algorithms',
-  'Mathematics & Linear Algebra',
+  'Object-Oriented Programming',
+  'Operating Systems',
+  'Computer Networks',
+  'Testing & Debugging',
+
+  // AI, Machine Learning & Data Science
   'Machine Learning',
   'Deep Learning & PyTorch',
+  'TensorFlow & Keras',
   'Prompt Engineering & LLMs',
+  'RAG & Vector Databases',
+  'Natural Language Processing (NLP)',
+  'Computer Vision & OpenCV',
+  'Scikit-Learn',
+  'NumPy & Pandas',
+  'Mathematics & Linear Algebra',
+  'Statistics & Experimentation',
   'SQL & Data Modeling',
   'Data Visualization',
-  'Statistics & Experimentation',
+  'Power BI / Tableau',
+  'Excel & Data Analytics',
+
+  // Web, Mobile & Backend Engineering
+  'TypeScript & React',
+  'Next.js',
+  'Tailwind CSS',
+  'Vue.js',
+  'Node.js & Express',
+  'FastAPI / Django',
   'APIs & Backend Architecture',
-  'Git & MLOps Basics',
+  'GraphQL',
+  'PostgreSQL / MongoDB',
+  'Flutter',
+  'React Native',
   'System Design',
+
+  // Cloud, DevOps & Workflow
+  'Git & MLOps Basics',
+  'Docker & Containers',
+  'Kubernetes',
+  'AWS / GCP / Azure',
+  'CI/CD & GitHub Actions',
+
+  // UI/UX & Product Design
   'UI Systems & Figma',
   'User Research & Prototyping',
+  'Wireframing & Interaction Design',
+  'Responsive Web Design',
+  'Accessibility (WCAG)',
+  'Motion & Micro-interactions',
+
+  // Cybersecurity
   'Network Security',
   'Linux & Scripting',
   'Threat Modeling & SIEM',
+  'Ethical Hacking & PenTesting',
+  'OWASP & Web Security',
+  'Cloud Security & IAM',
+  'Cryptography Basics',
+
+  // Robotics & Embedded
   'ROS 2 & Simulation',
   'Control Systems & C++',
+  'Arduino / Raspberry Pi',
+  'Embedded Systems',
+  'Sensor Fusion & LiDAR',
+  'CAD & 3D Modeling',
+
+  // Product & Business
   'Product Strategy & Metrics',
+  'Agile & Scrum',
+  'Project Management',
+  'Technical Writing',
+  'Public Speaking & Pitching',
 ];
 
 export const CAREER_CATALOG: CareerPath[] = [

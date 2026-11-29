@@ -484,20 +484,20 @@ export const LandingAndOnboarding: React.FC = () => {
           {step === 3 && (
             <form onSubmit={handleFinish} className="space-y-5">
               <div>
-                <div className="mb-2 flex items-center justify-between">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <label className="text-xs font-semibold text-slate-300">
-                    Select Your Existing Skills (Optional)
+                    Select Your Existing Skills (Optional · {skills.length} selected)
                   </label>
                   <input
                     type="text"
                     value={skillFilter}
                     onChange={(e) => setSkillFilter(e.target.value)}
-                    placeholder="Filter skills..."
-                    className="w-44 rounded-lg border border-white/10 bg-navy-900 px-2.5 py-1 text-xs text-slate-200 placeholder-slate-500 focus:border-ember-500 focus:outline-none"
+                    placeholder="Search or add custom skill..."
+                    className="w-56 rounded-lg border border-white/10 bg-navy-900 px-2.5 py-1 text-xs text-slate-200 placeholder-slate-500 focus:border-ember-500 focus:outline-none"
                   />
                 </div>
 
-                <div className="flex max-h-40 flex-wrap gap-2 overflow-y-auto rounded-xl border border-white/[0.07] bg-navy-900/60 p-3">
+                <div className="flex max-h-52 flex-wrap gap-2 overflow-y-auto rounded-xl border border-white/[0.07] bg-navy-900/60 p-3">
                   {filteredSkills.map((skillName) => {
                     const active = skills.some((s) => s.name === skillName);
                     return (
@@ -516,6 +516,24 @@ export const LandingAndOnboarding: React.FC = () => {
                       </button>
                     );
                   })}
+                  {skillFilter.trim() &&
+                    !COMMON_SKILLS.some(
+                      (s) => s.toLowerCase() === skillFilter.trim().toLowerCase()
+                    ) &&
+                    !skills.some(
+                      (s) => s.name.toLowerCase() === skillFilter.trim().toLowerCase()
+                    ) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          toggleSkill(skillFilter.trim());
+                          setSkillFilter('');
+                        }}
+                        className="rounded-lg border border-dashed border-ember-500/60 bg-ember-500/10 px-2.5 py-1 text-xs font-semibold text-ember-300 hover:bg-ember-500/20"
+                      >
+                        + Add &ldquo;{skillFilter.trim()}&rdquo;
+                      </button>
+                    )}
                 </div>
               </div>
 
